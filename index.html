@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Chatbot com IA</title>
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet"/>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: #0a0a0f;
+      font-family: 'Syne', sans-serif;
+      height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+
+    .bg-grid {
+      position: fixed; inset: 0;
+      background-image:
+        linear-gradient(rgba(99,102,241,0.04) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(99,102,241,0.04) 1px, transparent 1px);
+      background-size: 48px 48px;
+      pointer-events: none; z-index: 0;
+    }
+
+    .bg-glow {
+      position: fixed; top: -20%; left: 50%; transform: translateX(-50%);
+      width: 600px; height: 400px;
+      background: radial-gradient(ellipse, rgba(99,102,241,0.12) 0%, transparent 70%);
+      pointer-events: none; z-index: 0;
+    }
+
+    .chat-container {
+      position: relative; z-index: 1;
+      width: 100%; max-width: 780px;
+      height: 100vh;
+      display: flex; flex-direction: column;
+      padding: 0 16px;
+    }
+
+    /* HEADER */
+    .chat-header {
+      padding: 28px 0 20px;
+      display: flex; align-items: center; gap: 14px;
+      flex-shrink: 0;
+    }
+
+    .header-icon {
+      width: 40px; height: 40px;
+      background: linear-gradient(135deg, #6366f1, #a855f7);
+      border-radius: 12px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 18px;
+      box-shadow: 0 0 20px rgba(99,102,241,0.4);
+    }
+
+    .header-text h1 {
+      font-size: 22px; font-weight: 800;
+      color: #f1f0ff; letter-spacing: -0.5px; line-height: 1;
+    }
+
+    .header-text span {
+      font-size: 11px; font-family: 'JetBrains Mono', monospace;
+      color: #6366f1; letter-spacing: 2px; text-transform: uppercase;
+    }
+
+    .status-dot {
+      margin-left: auto;
+      display: flex; align-items: center; gap: 6px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px; color: #52c97a;
+    }
+
+    .status-dot::before {
+      content: '';
+      width: 6px; height: 6px;
+      background: #52c97a; border-radius: 50%;
+      box-shadow: 0 0 6px #52c97a;
+      animation: pulse-dot 2s infinite;
+    }
+
+    @keyframes pulse-dot {
+      0%, 100% { opacity: 1; } 50% { opacity: 0.4; }
+    }
+
+    .divider {
+      height: 1px;
+      background: linear-gradient(90deg, transparent, rgba(99,102,241,0.3), transparent);
+      flex-shrink: 0;
+    }
+
+    /* MESSAGES */
+    .messages-area {
+      flex: 1; overflow-y: auto;
+      padding: 24px 0;
+      display: flex; flex-direction: column; gap: 20px;
+      scrollbar-width: thin;
+      scrollbar-color: rgba(99,102,241,0.3) transparent;
+    }
+
+    .messages-area::-webkit-scrollbar { width: 4px; }
+    .messages-area::-webkit-scrollbar-thumb { background: rgba(99,102,241,0.3); border-radius: 2px; }
+
+    .empty-state {
+      flex: 1; display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      gap: 12px; padding: 40px 0;
+    }
+
+    .empty-icon {
+      font-size: 48px;
+      animation: float 3s ease-in-out infinite;
+    }
+
+    @keyframes float {
+      0%, 100% { transform: translateY(0); } 50% { transform: translateY(-8px); }
+    }
+
+    .empty-state p {
+      color: #4a4a6a; font-size: 14px;
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    .suggestions {
+      display: flex; flex-wrap: wrap; gap: 8px; justify-content: center;
+      margin-top: 8px;
+    }
+
+    .suggestion-chip {
+      background: rgba(99,102,241,0.08);
+      border: 1px solid rgba(99,102,241,0.2);
+      color: #9898cc; padding: 6px 14px;
+      border-radius: 20px; font-size: 12px;
+      font-family: 'JetBrains Mono', monospace;
+      cursor: pointer; transition: all 0.2s;
+    }
+
+    .suggestion-chip:hover {
+      background: rgba(99,102,241,0.15);
+      border-color: rgba(99,102,241,0.5);
+      color: #c4c4f0; transform: translateY(-1px);
+    }
+
+    .msg-row {
+      display: flex; gap: 12px; align-items: flex-start;
+      animation: msg-in 0.3s ease both;
+    }
+
+    @keyframes msg-in {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .msg-row.user { flex-direction: row-reverse; }
+
+    .avatar {
+      width: 34px; height: 34px;
+      border-radius: 10px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 16px; flex-shrink: 0;
+    }
+
+    .avatar.ai {
+      background: linear-gradient(135deg, #6366f1, #a855f7);
+      box-shadow: 0 0 12px rgba(99,102,241,0.3);
+    }
+
+    .avatar.user { background: linear-gradient(135deg, #f59e0b, #ef4444); }
+
+    .bubble {
+      max-width: 72%; padding: 14px 18px;
+      border-radius: 16px; line-height: 1.6; font-size: 14px;
+    }
+
+    .bubble.ai {
+      background: rgba(255,255,255,0.04);
+      border: 1px solid rgba(255,255,255,0.08);
+      color: #d4d4f0;
+      border-radius: 4px 16px 16px 16px;
+    }
+
+    .bubble.user {
+      background: linear-gradient(135deg, rgba(99,102,241,0.25), rgba(168,85,247,0.25));
+      border: 1px solid rgba(99,102,241,0.3);
+      color: #e8e8ff;
+      border-radius: 16px 4px 16px 16px;
+    }
+
+    .typing-indicator {
+      display: flex; gap: 5px; align-items: center; padding: 4px 0;
+    }
+
+    .typing-indicator span {
+      width: 6px; height: 6px;
+      background: #6366f1; border-radius: 50%;
+      animation: typing 1.2s infinite;
+    }
+
+    .typing-indicator span:nth-child(2) { animation-delay: 0.2s; }
+    .typing-indicator span:nth-child(3) { animation-delay: 0.4s; }
+
+    @keyframes typing {
+      0%, 60%, 100% { transform: translateY(0); opacity: 0.4; }
+      30% { transform: translateY(-6px); opacity: 1; }
+    }
+
+    /* INPUT */
+    .input-area { padding: 16px 0 24px; flex-shrink: 0; }
+
+    .input-wrapper {
+      display: flex; align-items: center; gap: 10px;
+      background: rgba(255,255,255,0.04);
+      border: 1px solid rgba(99,102,241,0.25);
+      border-radius: 16px; padding: 12px 14px;
+      transition: border-color 0.2s, box-shadow 0.2s;
+    }
+
+    .input-wrapper:focus-within {
+      border-color: rgba(99,102,241,0.6);
+      box-shadow: 0 0 0 3px rgba(99,102,241,0.08), 0 0 20px rgba(99,102,241,0.1);
+    }
+
+    .input-wrapper textarea {
+      flex: 1; background: transparent; border: none; outline: none;
+      color: #e8e8ff; font-family: 'Syne', sans-serif;
+      font-size: 14px; resize: none;
+      max-height: 120px; min-height: 22px; line-height: 1.5;
+    }
+
+    .input-wrapper textarea::placeholder { color: #3d3d5c; }
+
+    .send-btn {
+      width: 36px; height: 36px;
+      background: linear-gradient(135deg, #6366f1, #a855f7);
+      border: none; border-radius: 10px; cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+      flex-shrink: 0; transition: all 0.2s;
+      box-shadow: 0 0 12px rgba(99,102,241,0.3);
+    }
+
+    .send-btn:hover:not(:disabled) {
+      transform: scale(1.08);
+      box-shadow: 0 0 20px rgba(99,102,241,0.5);
+    }
+
+    .send-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+    .send-btn svg { color: white; }
+
+    .char-hint {
+      text-align: right; font-size: 11px;
+      font-family: 'JetBrains Mono', monospace;
+      color: #3d3d5c; margin-top: 6px; padding-right: 4px;
+    }
+  </style>
+</head>
+<body>
+  <div class="bg-grid"></div>
+  <div class="bg-glow"></div>
+
+  <div class="chat-container">
+    <div class="chat-header">
+      <div class="header-icon">🤖</div>
+      <div class="header-text">
+        <h1>Chatbot com IA</h1>
+        <span>powered by Edson Vidal</span>
+      </div>
+      <div class="status-dot">online</div>
+    </div>
+
+    <div class="divider"></div>
+
+    <div class="messages-area" id="messages">
+      <div class="empty-state" id="empty-state">
+        <div class="empty-icon">💬</div>
+        <p>// inicie uma conversa</p>
+        <div class="suggestions">
+          <button class="suggestion-chip" onclick="sendSuggestion(this)">Explique machine learning</button>
+          <button class="suggestion-chip" onclick="sendSuggestion(this)">Como funciona a IA?</button>
+          <button class="suggestion-chip" onclick="sendSuggestion(this)">Me ajude com Python</button>
+          <button class="suggestion-chip" onclick="sendSuggestion(this)">O que é uma API?</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="input-area">
+      <div class="input-wrapper">
+        <textarea id="input" rows="1" placeholder="Digite sua mensagem... (Enter para enviar)"></textarea>
+        <button class="send-btn" id="send-btn" onclick="sendMessage()">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="22" y1="2" x2="11" y2="13"/>
+            <polygon points="22 2 15 22 11 13 2 9 22 2"/>
+          </svg>
+        </button>
+      </div>
+      <p class="char-hint">Shift+Enter para nova linha</p>
+    </div>
+  </div>
+
+  <script>
+    const mensagens = [];
+    const messagesEl = document.getElementById("messages");
+    const inputEl = document.getElementById("input");
+    const sendBtn = document.getElementById("send-btn");
+    const emptyState = document.getElementById("empty-state");
+
+    inputEl.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" && !e.shiftKey) {
+        e.preventDefault();
+        sendMessage();
+      }
+    });
+
+    inputEl.addEventListener("input", () => {
+      inputEl.style.height = "auto";
+      inputEl.style.height = Math.min(inputEl.scrollHeight, 120) + "px";
+    });
+
+    function sendSuggestion(btn) {
+      inputEl.value = btn.textContent;
+      sendMessage();
+    }
+
+    function addMessage(role, content) {
+      if (emptyState) emptyState.remove();
+
+      const row = document.createElement("div");
+      row.className = `msg-row ${role === "user" ? "user" : ""}`;
+
+      const avatar = document.createElement("div");
+      avatar.className = `avatar ${role === "user" ? "user" : "ai"}`;
+      avatar.textContent = role === "user" ? "👤" : "🤖";
+
+      const bubble = document.createElement("div");
+      bubble.className = `bubble ${role === "user" ? "user" : "ai"}`;
+      bubble.textContent = content;
+
+      row.appendChild(avatar);
+      row.appendChild(bubble);
+      messagesEl.appendChild(row);
+      messagesEl.scrollTop = messagesEl.scrollHeight;
+      return bubble;
+    }
+
+    function showTyping() {
+      if (emptyState) emptyState.remove();
+
+      const row = document.createElement("div");
+      row.className = "msg-row";
+      row.id = "typing-row";
+
+      const avatar = document.createElement("div");
+      avatar.className = "avatar ai";
+      avatar.textContent = "🤖";
+
+      const bubble = document.createElement("div");
+      bubble.className = "bubble ai";
+      bubble.innerHTML = `<div class="typing-indicator"><span></span><span></span><span></span></div>`;
+
+      row.appendChild(avatar);
+      row.appendChild(bubble);
+      messagesEl.appendChild(row);
+      messagesEl.scrollTop = messagesEl.scrollHeight;
+    }
+
+    function removeTyping() {
+      const t = document.getElementById("typing-row");
+      if (t) t.remove();
+    }
+
+    async function sendMessage() {
+      const text = inputEl.value.trim();
+      if (!text) return;
+
+      inputEl.value = "";
+      inputEl.style.height = "auto";
+      sendBtn.disabled = true;
+
+      mensagens.push({ role: "user", content: text });
+      addMessage("user", text);
+      showTyping();
+
+      try {
+        const res = await fetch("/chat", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ mensagens })
+        });
+        const data = await res.json();
+        removeTyping();
+        mensagens.push({ role: "assistant", content: data.resposta });
+        addMessage("assistant", data.resposta);
+      } catch {
+        removeTyping();
+        addMessage("assistant", "❌ Erro ao conectar com o servidor.");
+      } finally {
+        sendBtn.disabled = false;
+        inputEl.focus();
+      }
+    }
+  </script>
+</body>
+</html>
